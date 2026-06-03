@@ -1,0 +1,20 @@
+.env
+
+# Runtime/mounted directories are kept in Git with per-directory .gitignore sentinels:
+# - home_dir/.gitignore
+# - mysql_volume/.gitignore
+# - nginx_sites/.gitignore
+# - nginx_sites_enabled/.gitignore
+# - nginx_ssl/.gitignore
+
+# Hide backups etc.
+*.tar.gz
+*.tgz
+*.zip
+
+# Hide backup directory
+_bak
+
+# Don't commit a mysql_volume_transfer directory
+# - informally used to move MySQL data directories from system to system
+mysql_volume_transfer

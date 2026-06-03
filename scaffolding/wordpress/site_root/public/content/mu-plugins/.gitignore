@@ -1,0 +1,4 @@
+*
+!.gitignore
+!loader.php
+!register-theme-directory.php

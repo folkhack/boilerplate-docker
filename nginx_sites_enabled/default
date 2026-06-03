@@ -1,0 +1,31 @@
+server {
+
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    listen 443       ssl  default_server;
+    listen [::]:443  ssl  default_server;
+
+    ssl_certificate      /etc/nginx/ssl/dummy.crt;
+    ssl_certificate_key  /etc/nginx/ssl/dummy.key;
+
+    server_name web_admin;
+
+    access_log /dev/stdout;
+    error_log  /dev/stderr;
+
+    root /var/www/nginx_sites/default;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$args;
+    }
+
+    location ~ \.php$ {
+
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass 127.0.0.1:9090;
+    }
+
+    error_page 404 500 502 503 504 /index.php;
+}

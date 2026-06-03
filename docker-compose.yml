@@ -1,0 +1,38 @@
+name: bp
+
+services:
+  php_app:
+    hostname: ${APP_DOCKER_HOSTNAME}
+    tty: true
+    build:
+      context: ./
+      args:
+        USER_ID: ${USER_ID:-0}
+        GROUP_ID: ${GROUP_ID:-0}
+        PHP_VERSION: ${PHP_VERSION:-7.3}
+        NODE_VERSION: ${NODE_VERSION:-22}
+    ports:
+      - "80:80"
+      - "443:443"
+    expose:
+      - "9000"
+    volumes:
+      - ${PROJECT_ROOT}/scaffolding:/scaffolding
+      - ${PROJECT_ROOT}/nginx_sites:/var/www/nginx_sites
+      - ${PROJECT_ROOT}/nginx_sites_enabled:/etc/nginx/sites-enabled
+      - ${PROJECT_ROOT}/nginx_ssl:/etc/nginx/ssl
+      - ${PROJECT_ROOT}/home_dir:/home/www-data
+    depends_on:
+      - mysql
+
+  mysql:
+    image: mysql:8.4
+    command:
+      - --max_allowed_packet=32505856
+      - --mysql-native-password=ON
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ${PROJECT_ROOT}/mysql_volume:/var/lib/mysql

@@ -18,6 +18,7 @@
 	laravel_npm_build \
 	install_omz \
 	install_node_tooling \
+	install_wp_cli \
 	import_ssh_keys \
 	generate_ssh_keys \
 	nginx_reload \
@@ -83,6 +84,9 @@ install_omz: ;
 
 install_node_tooling: ;
 	bash ./build_scripts/make.sh install_node_tooling
+
+install_wp_cli: ;
+	bash ./build_scripts/make.sh install_wp_cli
 
 import_ssh_keys: ;
 	bash ./build_scripts/make.sh import_ssh_keys

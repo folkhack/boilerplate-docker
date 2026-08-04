@@ -211,6 +211,7 @@ Common setup:
   make build_full           Build the application container without cache
   make install_omz          Install/configure zsh + Oh My Zsh for www-data and root
   make install_node_tooling Install global Node tooling: grunt, gulp, bower, pm2
+  make install_wp_cli       Install or update WP-CLI in the app container
 
 Docker environment:
   make up                   Start the environment in the background
@@ -399,6 +400,41 @@ localhost_point() {
             echo "127.0.0.1 $1" | sudo tee -a /etc/hosts
         ;;
     esac
+}
+
+install_wp_cli_tooling () {
+
+    print_section 'Installing/updating WP-CLI'
+
+    app_container_exec_root_non_tty '
+        set -euo pipefail
+
+        command -v curl >/dev/null
+        command -v php >/dev/null
+
+        wp_cli_url="https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar"
+        wp_cli_tmp="$(mktemp)"
+
+        cleanup() {
+            rm -f "$wp_cli_tmp"
+        }
+
+        trap cleanup EXIT
+
+        echo "Downloading WP-CLI..."
+        curl -fsSL "$wp_cli_url" -o "$wp_cli_tmp"
+
+        echo "Validating WP-CLI..."
+        php "$wp_cli_tmp" --info >/dev/null
+
+        install -m 0755 "$wp_cli_tmp" /usr/local/bin/wp
+
+        echo
+        /usr/local/bin/wp --info
+    '
+
+    echo
+    echo 'WP-CLI installed at /usr/local/bin/wp'
 }
 
 case "$COMMAND" in
@@ -883,6 +919,8 @@ case "$COMMAND" in
             * ) echo -e "Exiting!\n"; exit 1;;
         esac
 
+        install_wp_cli_tooling
+
         NGINX_SITE_ROOT_LOCAL="./nginx_sites/${SITE_HOSTNAME}"
         NGINX_SITE_ROOT_REMOTE="/var/www/nginx_sites/${SITE_HOSTNAME}"
         NGINX_SITE_CONF_LOCAL="./nginx_sites_enabled/${SITE_HOSTNAME}"
@@ -1238,6 +1276,12 @@ case "$COMMAND" in
 
         require_compose_services
         app_container_exec_root_non_tty "npm install -g grunt gulp bower pm2"
+    ;;
+
+    install_wp_cli)
+
+        require_compose_services
+        install_wp_cli_tooling
     ;;
 
     logs)

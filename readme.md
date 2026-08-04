@@ -38,7 +38,8 @@ Until that portability pass is complete, treat Ubuntu/Debian as the supported ho
 - Composer inside the PHP application container.
 - Node.js / npm inside the PHP application container.
 - Static-site scaffolding.
-- WordPress scaffolding through Boilerplate Seat.
+- WordPress scaffolding through Boilerplate Seat or a standard vanilla WordPress layout.
+- Optional WP-CLI installation and update tooling.
 - Latest-Laravel scaffolding through `composer create-project laravel/laravel`.
 - Optional zsh + Oh My Zsh terminal setup for `www-data` and root.
 - Helpers for nginx, PHP-FPM, MySQL, Laravel Artisan, Laravel frontend builds, and database dumps.
@@ -112,6 +113,7 @@ Then create one of the supported site types:
 ```bash
 make setup_static
 make setup_wordpress
+make setup_wordpress_vanilla
 make setup_laravel
 ```
 
@@ -134,6 +136,7 @@ make build                # Build the application image
 make build_full           # Build the application image without cache
 make install_omz          # Install/configure zsh + Oh My Zsh for www-data and root
 make install_node_tooling # Install legacy global Node tooling: grunt, gulp, bower, pm2
+make install_wp_cli       # Install/update WP-CLI in the app container
 
 # Docker environment control
 make up                   # Start containers in the background
@@ -165,9 +168,10 @@ make generate_ssh_keys    # Generate environment-specific SSH keys
 make import_ssh_keys      # Import existing SSH keys into ignored home_dir
 
 # Site setup
-make setup_static         # Create a static site scaffold
-make setup_wordpress      # Create a WordPress site scaffold
-make setup_laravel        # Create a latest-Laravel site scaffold
+make setup_static             # Create a static site scaffold
+make setup_wordpress          # Create a WordPress site scaffold
+make setup_wordpress_vanilla  # Create a standard vanilla WordPress site
+make setup_laravel            # Create a latest-Laravel site scaffold
 
 # Laravel helpers
 make laravel_artisan      # Run an Artisan command inside a Laravel site
@@ -196,6 +200,7 @@ With containers running, it also checks runtime health:
 - PHP-FPM configuration
 - MySQL connectivity
 - MySQL server version and visible databases
+- WP-CLI (if available)
 
 Typical flow:
 
@@ -209,7 +214,7 @@ make doctor
 
 ## Full Smoke Test
 
-Use throwaway names for this pass.
+Use throwaway hostnames and database names. This pass exercises the primary setup, tooling, runtime, and validation commands.
 
 ```bash
 make
@@ -218,6 +223,11 @@ make doctor
 
 make build_full
 make up
+make doctor
+
+make install_wp_cli
+make install_omz
+make install_node_tooling
 make doctor
 
 make nginx_normalize_ssl
@@ -237,6 +247,16 @@ make dump_database
 make setup_static
 # Example hostname: static-audit.test
 
+make setup_wordpress
+# Example hostname: wp-seat-audit.test
+# Example database: wp_seat_audit
+
+make setup_wordpress_vanilla
+# Example hostname: wp-vanilla-audit.test
+# Example database: wp_vanilla_audit
+# Complete installation at:
+# https://wp-vanilla-audit.test/wp-admin/install.php
+
 make setup_laravel
 # Example hostname: lv-audit.test
 # Example database: lv_audit
@@ -254,15 +274,17 @@ make laravel_npm_build
 # Example site: lv-audit.test
 
 make term
-# Confirm: whoami, pwd, echo $HOME, then exit
+# Confirm: whoami, pwd, echo $HOME, wp --info, then exit
 
 make root
-# Confirm: whoami, pwd, echo $HOME, then exit
+# Confirm: whoami, pwd, echo $HOME, wp --info, then exit
 
 make logs
 # Confirm logs stream, then Ctrl+C
 
 make doctor
+make nginx_test
+make php_fpm_test
 make down
 ```
 
@@ -297,7 +319,11 @@ curl -kI https://static-audit.test
 
 ## WordPress Sites
 
-Create a WordPress site:
+Two WordPress setup paths are available.
+
+### Boilerplate Seat
+
+Create an opinionated Boilerplate Seat site:
 
 ```bash
 make setup_wordpress
@@ -305,15 +331,47 @@ make setup_wordpress
 
 The command prompts for a hostname and database name, then:
 
+- Installs or updates WP-CLI.
 - Creates the MySQL database.
-- Clones Boilerplate Seat into `nginx_sites/<hostname>`.
-- Writes Docker-local WordPress config values.
-- Installs the nginx site config.
+- Clones `folkhack/boilerplate-seat` into `nginx_sites/<hostname>`.
+- Writes Docker-local WordPress configuration values.
+- Installs the Seat nginx configuration.
 - Generates local self-signed certificates.
 - Runs Composer install inside the app container.
+- Validates the installed Seat files.
+- Tests and reloads nginx.
+- Offers to add a host entry.
+
+Boilerplate Seat uses a Composer-managed structure with WordPress core under `public/wp` and site content under `public/content`.
+
+### Vanilla WordPress
+
+Create a standard WordPress installation:
+
+```bash
+make setup_wordpress_vanilla
+```
+
+The command prompts for a hostname and database name, then:
+
+- Installs or updates WP-CLI.
+- Creates the MySQL database.
+- Downloads the latest WordPress release from `latest.zip`.
+- Generates a standard `wp-config.php`.
+- Installs the vanilla nginx configuration.
+- Generates local self-signed certificates.
+- Verifies WordPress core checksums.
 - Validates key PHP files.
 - Tests and reloads nginx.
 - Offers to add a host entry.
+
+Vanilla WordPress uses the standard filesystem layout with `wp-admin`, `wp-content`, and `wp-includes` directly under `nginx_sites/<hostname>`.
+
+Complete the installation through:
+
+```text
+https://<hostname>/wp-admin/install.php
+```
 
 Generated WordPress files are runtime/site state and should remain outside normal source commits unless intentionally promoted into a separate project.
 

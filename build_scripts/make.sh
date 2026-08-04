@@ -241,11 +241,12 @@ SSH keys:
   make generate_ssh_keys    Generate new SSH keys in ignored runtime home_dir
 
 Site scaffolding:
-  make setup_static         Scaffold a static site
-  make setup_wordpress      Scaffold a WordPress site
-  make setup_laravel        Scaffold a latest-Laravel site
-  make laravel_artisan      Run an Artisan command in a Laravel site
-  make laravel_npm_build    Run npm install + npm run build in a Laravel site
+  make setup_static             Scaffold a static site
+  make setup_wordpress          Scaffold a WordPress site
+  make setup_wordpress_vanilla  Scaffold a standard vanilla WordPress site
+  make setup_laravel            Scaffold a latest-Laravel site
+  make laravel_artisan          Run an Artisan command in a Laravel site
+  make laravel_npm_build        Run npm install + npm run build in a Laravel site
 EOF
 }
 
@@ -1023,6 +1024,145 @@ case "$COMMAND" in
         localhost_point "$SITE_HOSTNAME"
 
         echo "Done setting up Boilerplate + WordPress!"
+    ;;
+
+    setup_wordpress_vanilla)
+
+        require_compose_services
+
+        read -e -r -p 'Site hostname? [ex: exampledomain.com] ' SITE_HOSTNAME
+        read -e -r -p 'Database name? [ex: exampledomain_wp] ' SITE_DB
+
+        validate_hostname "$SITE_HOSTNAME"
+        validate_database_name "$SITE_DB"
+
+        echo
+        echo "Site hostname  : ${SITE_HOSTNAME}"
+        echo "Database name  : ${SITE_DB}"
+        echo "WordPress mode : Vanilla WordPress via WP-CLI"
+        echo
+
+        read -r -p "Is the above correct? (y/n)? " choice
+        case "$choice" in
+            y|Y ) ;;
+            * ) echo -e "Exiting!\n"; exit 1;;
+        esac
+
+        install_wp_cli_tooling
+
+        NGINX_SITE_ROOT_LOCAL="./nginx_sites/${SITE_HOSTNAME}"
+        NGINX_SITE_ROOT_REMOTE="/var/www/nginx_sites/${SITE_HOSTNAME}"
+        NGINX_SITE_CONF_LOCAL="./nginx_sites_enabled/${SITE_HOSTNAME}"
+
+        if [[ -e "$NGINX_SITE_ROOT_LOCAL" || -e "$NGINX_SITE_CONF_LOCAL" ]]; then
+            echo
+            echo -e "$WARNING Existing site root or nginx config found for ${SITE_HOSTNAME}."
+
+            read -r -p "Overwrite existing local scaffold for ${SITE_HOSTNAME}? (y/n)? " choice
+            case "$choice" in
+                y|Y ) ;;
+                * ) echo -e "Exiting!\n"; exit 1;;
+            esac
+
+            rm -rf "$NGINX_SITE_ROOT_LOCAL"
+            rm -f "$NGINX_SITE_CONF_LOCAL"
+        fi
+
+        mkdir -p \
+            ./nginx_sites \
+            ./nginx_sites_enabled \
+            ./nginx_ssl \
+            "$NGINX_SITE_ROOT_LOCAL"
+
+        echo "Creating development database ${SITE_DB}..."
+
+        mysql_exec "
+            CREATE DATABASE IF NOT EXISTS \`${SITE_DB}\`
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_unicode_ci;
+        "
+
+        echo "${SITE_DB} ready!"
+
+        echo "Installing vanilla nginx site configuration..."
+
+        cp \
+            ./scaffolding/wordpress_vanilla/nginx_server.conf \
+            "$NGINX_SITE_CONF_LOCAL"
+
+        sed -i \
+            -e "s/exampledomain.com/${SITE_HOSTNAME}/g" \
+            "$NGINX_SITE_CONF_LOCAL"
+
+        echo "Generating self-signed SSL certificates..."
+
+        bash ./build_scripts/self_signed_ssl.sh \
+            -c=US \
+            -s=California \
+            -l=SD \
+            -o=SPC \
+            -u=FU \
+            -n="$SITE_HOSTNAME" \
+            -e="support@${SITE_HOSTNAME}" \
+            -p=./nginx_ssl/
+
+        echo "Self-signed SSL certificates generated!"
+
+        if [[ -f ".srl" ]]; then
+            rm .srl
+        fi
+
+        echo "Downloading vanilla WordPress core..."
+
+        app_container_exec_non_tty \
+            'wp core download https://wordpress.org/latest.zip --force' \
+            "$NGINX_SITE_ROOT_REMOTE"
+
+        echo "Creating standard wp-config.php..."
+
+        app_container_exec_non_tty "
+            wp config create \
+                --dbname='${SITE_DB}' \
+                --dbuser='root' \
+                --dbpass='root' \
+                --dbhost='mysql' \
+                --dbcharset='utf8mb4' \
+                --dbcollate='' \
+                --dbprefix='wp_' \
+                --skip-check
+        " "$NGINX_SITE_ROOT_REMOTE"
+
+        echo "Validating vanilla WordPress installation..."
+
+        app_container_exec_non_tty \
+            'wp core verify-checksums' \
+            "$NGINX_SITE_ROOT_REMOTE"
+
+        app_container_exec_non_tty \
+            'php -l index.php && php -l wp-config.php' \
+            "$NGINX_SITE_ROOT_REMOTE"
+
+        echo "Testing and reloading nginx..."
+
+        app_container_exec_root_non_tty \
+            'nginx -t && nginx -s reload'
+
+        echo
+        echo "Install summary:"
+        echo "  Local root  : ${NGINX_SITE_ROOT_LOCAL}"
+        echo "  Remote root : ${NGINX_SITE_ROOT_REMOTE}"
+        echo "  Nginx conf  : ${NGINX_SITE_CONF_LOCAL}"
+        echo "  URL         : https://${SITE_HOSTNAME}"
+        echo "  Installer   : https://${SITE_HOSTNAME}/wp-admin/install.php"
+        echo "  Database    : ${SITE_DB}"
+        echo
+        echo "WordPress has been downloaded and configured."
+        echo "Complete the standard WordPress installation in your browser."
+        echo
+
+        localhost_point "$SITE_HOSTNAME"
+
+        echo "Done setting up vanilla WordPress!"
     ;;
 
     setup_laravel)

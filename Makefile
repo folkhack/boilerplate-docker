@@ -31,6 +31,7 @@
 	config \
 	setup_static \
 	setup_wordpress \
+	setup_wordpress_vanilla \
 	setup_laravel \
 	create_database
 
@@ -123,6 +124,9 @@ setup_static: ;
 
 setup_wordpress: ;
 	bash ./build_scripts/make.sh setup_wordpress
+
+setup_wordpress_vanilla: ;
+	bash ./build_scripts/make.sh setup_wordpress_vanilla
 
 setup_laravel: ;
 	bash ./build_scripts/make.sh setup_laravel

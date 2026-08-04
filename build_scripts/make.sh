@@ -495,6 +495,16 @@ case "$COMMAND" in
             echo 'Run "make up" and then "make doctor" again for full validation.'
         fi
 
+        print_step 'WP-CLI availability'
+
+        app_container_exec_root_non_tty '
+            if command -v wp >/dev/null 2>&1; then
+                wp --info
+            else
+                echo "WP-CLI not installed."
+            fi
+        '
+
         print_section 'Doctor: complete'
     ;;
 

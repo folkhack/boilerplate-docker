@@ -422,6 +422,7 @@ case "$COMMAND" in
         require_project_file scaffolding/supervisord/supervisord.conf
         require_project_file scaffolding/static_site/nginx_server.conf
         require_project_file scaffolding/wordpress/nginx_server.conf
+        require_project_file scaffolding/wordpress_vanilla/nginx_server.conf
         require_project_file scaffolding/laravel/nginx_server.conf
         echo 'Required project files present.'
 
